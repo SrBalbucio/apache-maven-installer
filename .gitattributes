@@ -1,0 +1,2 @@
+# Scripts rodam em containers Linux no CI: nada de CRLF no repositorio.
+* text=auto eol=lf

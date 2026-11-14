@@ -1,0 +1,69 @@
+# Pipeline do instalador Windows do Apache Maven.
+#
+# Fluxo:
+#   1. cron  -> procura novas versoes estaveis e cria as tags vX.Y.Z
+#   2. tag   -> empacota aquela versao e publica no GitHub Releases
+#      push  -> apenas compila o .exe como smoke test (sem release)
+#
+# O plugin de release so aceita evento "tag" (limitacao do proprio plugin),
+# por isso o cron nao publica direto: ele cria a tag e o pipeline de tag
+# faz o build + release.
+#
+# Configuracao necessaria no Woodpecker:
+#   - secret do projeto: github_token (token com permissao de escrita em
+#     Contents do repositorio; usado para push de tags e para o release)
+#   - cron "maven-nightly" no repositorio, ex.: 0 6 * * * (UTC)
+
+when:
+  - event: [push, tag, cron]
+
+steps:
+  - name: tag-new-releases
+    image: alpine:3.21
+    when:
+      - event: cron
+    environment:
+      GITHUB_TOKEN:
+        from_secret: github_token
+      MAVEN_LINES: '3 4'
+    commands:
+      - apk add --no-cache git curl
+      - sh scripts/ci-tag-new-releases.sh
+
+  - name: prepare
+    image: alpine:3.21
+    when:
+      - event: push
+        branch: main
+      - event: tag
+    commands:
+      - apk add --no-cache curl unzip coreutils
+      - sh scripts/ci-prepare.sh
+      - chmod -R a+rwX build
+
+  # Imagem com Inno Setup sob Wine. Fixada por digest para o pipeline nao
+  # mudar de comportamento sem aviso; para atualizar, troque o digest e teste.
+  - name: build-installer
+    image: amake/innosetup@sha256:e003376ba818547275fe10c95e2a29be0f2d12d45e9eb8f205b6672dc5685bb1
+    when:
+      - event: push
+        branch: main
+      - event: tag
+    commands:
+      - mkdir -p dist
+      - chmod 777 dist
+      - iscc "/DMyAppVersion=$(cat build/version.txt)" "/DPayloadDir=$(pwd)/build/payload" "/DOutputDir=$(pwd)/dist" "/DMinJavaVersion=$(cat build/minjava.txt)" installer/maven.iss
+      - ls -l dist
+
+  - name: release
+    image: woodpeckerci/plugin-release
+    when:
+      - event: tag
+    settings:
+      api_key:
+        from_secret: github_token
+      files:
+        - dist/*.exe
+      checksum: sha256
+      file-exists: skip
+      generate-release-notes: true
