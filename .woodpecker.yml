@@ -33,9 +33,7 @@ steps:
   - name: prepare
     image: alpine:3.21
     when:
-      - event: push
-        branch: main
-      - event: tag
+      - event: [push, tag]
     commands:
       - apk add --no-cache curl unzip coreutils
       - sh scripts/ci-prepare.sh
@@ -46,9 +44,7 @@ steps:
   - name: build-installer
     image: amake/innosetup@sha256:e003376ba818547275fe10c95e2a29be0f2d12d45e9eb8f205b6672dc5685bb1
     when:
-      - event: push
-        branch: main
-      - event: tag
+      - event: [push, tag]
     commands:
       - mkdir -p dist
       - chmod 777 dist

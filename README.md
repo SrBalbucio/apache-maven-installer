@@ -71,7 +71,7 @@ Só a versão: `.\scripts\get-latest-maven.ps1` (ou `-Line 4` para a linha 4.x).
 | --- | --- |
 | `cron` | procura versões estáveis novas e cria as tags `vX.Y.Z` |
 | `tag` | empacota aquela versão e publica no GitHub Releases |
-| `push` na `main` | só compila o `.exe` (smoke test, sem release) |
+| `push` | só compila o `.exe` (smoke test, sem release) |
 
 O cron não publica direto porque o `woodpeckerci/plugin-release` só aceita
 evento `tag`: ele cria a tag, e o pipeline de tag faz build + release. Isso
