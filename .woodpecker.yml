@@ -41,14 +41,21 @@ steps:
 
   # Imagem com Inno Setup sob Wine. Fixada por digest para o pipeline nao
   # mudar de comportamento sem aviso; para atualizar, troque o digest e teste.
+  #
+  # IMPORTANTE: nao passe caminhos absolutos POSIX (/woodpecker/...) nos /D.
+  # Sob Wine o ISCC os interpreta como caminho relativo ao diretorio do .iss e
+  # monta um caminho invalido. O maven.iss ja tem defaults relativos
+  # (..\build\payload e ..\dist) que funcionam em Windows e em Wine.
   - name: build-installer
     image: amake/innosetup@sha256:e003376ba818547275fe10c95e2a29be0f2d12d45e9eb8f205b6672dc5685bb1
     when:
       - event: [push, tag]
     commands:
+      - test -f build/version.txt
+      - test -f build/payload/LICENSE
       - mkdir -p dist
       - chmod 777 dist
-      - iscc "/DMyAppVersion=$(cat build/version.txt)" "/DPayloadDir=$(pwd)/build/payload" "/DOutputDir=$(pwd)/dist" "/DMinJavaVersion=$(cat build/minjava.txt)" installer/maven.iss
+      - iscc "/DMyAppVersion=$(cat build/version.txt)" "/DMinJavaVersion=$(cat build/minjava.txt)" installer/maven.iss
       - ls -l dist
 
   - name: release
