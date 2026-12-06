@@ -23,12 +23,20 @@ distribuído sob a [Apache License 2.0](https://www.apache.org/licenses/LICENSE-
 - Windows 10/11 (x64)
 - JDK 8+ para Maven 3.x, JDK 17+ para Maven 4.x — o instalador apenas avisa,
   não instala Java. Sugestão: [Adoptium](https://adoptium.net/)
-- Para compilar o instalador: [Inno Setup](https://jrsoftware.org/isdl.php) 6.3+ (testado com 7)
 
 ## Instalação
 
-Via release: baixe `apache-maven-<versão>-windows-setup.exe` em
-[Releases](https://github.com/SrBalbucio/apache-maven-installer/releases) e execute.
+1. Baixe `apache-maven-<versão>-windows-setup.exe` em
+   [Releases](https://github.com/SrBalbucio/apache-maven-installer/releases)
+   e execute.
+2. Escolha se o Maven fica só para você (padrão, sem UAC) ou para todos os
+   usuários (pede admin).
+3. Abra um terminal **novo** — o `PATH` só é recarregado em processos novos — e
+   confira:
+
+   ```powershell
+   mvn -v
+   ```
 
 Instalação silenciosa (útil em scripts):
 
@@ -38,82 +46,26 @@ Instalação silenciosa (útil em scripts):
 # .\apache-maven-3.10.0-windows-setup.exe /VERYSILENT /ALLUSERS /NORESTART
 ```
 
-Depois de instalar, abra um terminal **novo** (o `PATH` só é recarregado em
-processos novos) e rode:
-
-```powershell
-mvn -v
-```
-
-## Compilando localmente
-
-```powershell
-# última versão estável, baixando do Maven Central
-.\scripts\build-installer.ps1
-
-# versão específica reaproveitando um zip já baixado
-.\scripts\build-installer.ps1 -Version 3.10.0 -LocalZip "$HOME\Downloads\apache-maven-3.10.0-bin.zip"
-
-# se o ISCC não estiver nos caminhos padrão
-.\scripts\build-installer.ps1 -IsccPath "D:\Inno Setup 7\ISCC.exe"
-```
-
-Saída em `dist\`. O script confere o `SHA-512` publicado pelo Apache antes de
-extrair — se o hash não bater, ele aborta.
-
-Só a versão: `.\scripts\get-latest-maven.ps1` (ou `-Line 4` para a linha 4.x).
-
-## Pipeline (Woodpecker)
-
-`.woodpecker.yml` tem três gatilhos:
-
-| Evento | O que roda |
-| --- | --- |
-| `cron` | procura versões estáveis novas e cria as tags `vX.Y.Z` |
-| `tag` | empacota aquela versão e publica no GitHub Releases |
-| `push` | só compila o `.exe` (smoke test, sem release) |
-
-O cron não publica direto porque o `woodpeckerci/plugin-release` só aceita
-evento `tag`: ele cria a tag, e o pipeline de tag faz build + release. Isso
-mantém o release amarrado a um commit e torna tudo idempotente — tag/release
-que já existem são ignorados (`file-exists: skip`).
-
-Configuração no Woodpecker:
-
-1. Habilite o repositório.
-2. Em **Settings → Secrets**, crie `github_token` com permissão de escrita em
-   *Contents* (fine-grained) ou escopo `repo` (clássico). O mesmo token é usado
-   para fazer push das tags.
-3. Em **Settings → Crons**, crie `maven-nightly` (ex.: `0 6 * * *`).
-
-Linhas acompanhadas: `MAVEN_LINES` em `.woodpecker.yml` (padrão `3 4`). Quando
-o Maven 4.0.0 estável sair, ele passa a ser publicado automaticamente; se quiser
-parar de publicar 3.x, basta remover o `3` da lista.
-
-Para (re)publicar uma versão específica sem esperar o cron:
-
-```powershell
-git tag v3.9.16
-git push origin v3.9.16
-```
-
-## Limitações conhecidas
+## Avisos rápidos
 
 - **Não assinado digitalmente**: o SmartScreen vai exibir aviso na primeira
-  execução. Assinatura de código (`SignTool` no Inno Setup) é um passo futuro.
+  execução.
 - O instalador não configura `JAVA_HOME` nem `MAVEN_HOME`/`M2_HOME` — o Maven
-  3.9+ não precisa deles e mexer nisso costuma quebrar outras ferramentas.
-- `conf\settings.xml` não é apagado em upgrades (só `bin/`, `boot/` e `lib/`),
-  então customizações nesse arquivo sobrevivem.
-- A compilação no CI usa Inno Setup 6 sob Wine; o script é compatível com Inno 6 e 7.
+  3.9+ não precisa deles.
+- Já tem outro `mvn` no `PATH`? O novo é adicionado **no fim**, então o antigo
+  continua tendo prioridade.
 
-## Estrutura
+## Documentação
 
-```
-installer/maven.iss            script do Inno Setup
-scripts/get-latest-maven.ps1   descobre a última versão estável
-scripts/build-installer.ps1    baixa, valida o hash, extrai e compila
-scripts/ci-prepare.sh          mesma preparação, em shell (CI)
-scripts/ci-tag-new-releases.sh cria as tags no cron
-.woodpecker.yml                pipeline
-```
+| Arquivo | Conteúdo |
+| --- | --- |
+| [docs/instalacao.md](docs/instalacao.md) | o que o instalador altera, upgrade, desinstalação, limitações |
+| [docs/compilando.md](docs/compilando.md) | compilar o `.exe` localmente, parâmetros e cache |
+| [docs/ci.md](docs/ci.md) | pipeline do Woodpecker, secrets, cron e releases |
+| [docs/estrutura.md](docs/estrutura.md) | layout do repositório e como as peças se conectam |
+
+## Licença
+
+O Maven empacotado mantém a
+[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0); `LICENSE` e
+`NOTICE` do Apache vão junto na instalação e o `LICENSE` é exibido no wizard.
